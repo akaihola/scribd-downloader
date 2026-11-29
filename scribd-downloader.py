@@ -67,9 +67,19 @@ INVALID_URL = "Invalid Scribd URL"
 UNSAFE_FILENAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
 
-def build_chrome_options(runtime_profile_dir):
-    """Create Chrome options for reliable headless PDF generation."""
+def build_chrome_options(runtime_profile_dir, debugger_address=None):
+    """
+    Create Chrome options for reliable headless PDF generation.
+
+    With debugger_address ("host:port"), ChromeDriver attaches to a browser
+    that is already running with --remote-debugging-port instead of starting
+    one. Launch flags cannot change a running browser, so none are set.
+    """
     options = Options()
+
+    if debugger_address:
+        options.add_experimental_option("debuggerAddress", debugger_address)
+        return options
 
     if HEADLESS_ENABLED:
         options.add_argument("--headless=new")
@@ -86,6 +96,26 @@ def build_chrome_options(runtime_profile_dir):
     options.add_experimental_option("excludeSwitches", ["enable-automation"])
     options.add_experimental_option("useAutomationExtension", False)
     return options
+
+
+def prepare_attached_tab(driver):
+    """
+    Set up the tab we opened in a browser we attached to.
+
+    The tab gets the same viewport that
+    --window-size gives the browser this script starts itself, so pages are
+    laid out the same way.
+
+    Chrome stops animation frames in a tab that is not visible, for example
+    when the window is covered or on another desktop. Scribd shows the page
+    text from an animation frame, so without focus emulation the export
+    would have images but no text.
+    """
+    driver.execute_cdp_cmd("Emulation.setFocusEmulationEnabled", {"enabled": True})
+    driver.execute_cdp_cmd(
+        "Emulation.setDeviceMetricsOverride",
+        {"width": 1600, "height": 2200, "deviceScaleFactor": 0, "mobile": False},
+    )
 
 
 def is_scribd_host(hostname):
@@ -2909,6 +2939,13 @@ def build_arg_parser():
         metavar="DIR",
         help="Folder to save files in (default: current folder).",
     )
+    parser.add_argument(
+        "--debugger-address",
+        metavar="HOST:PORT",
+        help="Use a Chrome or Chromium that is already running with "
+        "--remote-debugging-port, for example 127.0.0.1:9222, instead of "
+        "starting a new one. Each document opens in its own tab.",
+    )
     return parser
 
 
@@ -2929,7 +2966,7 @@ def collect_urls(args, input_func=input, stdin=None):
     return urls
 
 
-def download_document(job, formats, output_dir):
+def download_document(job, formats, output_dir, debugger_address=None):
     """
     Export one Scribd document in the requested formats.
 
@@ -2955,17 +2992,28 @@ def download_document(job, formats, output_dir):
         prefix="scribd-chrome-profile-"
     ) as runtime_profile_dir:
         driver = None
+        opened_tab = False
 
         try:
-            print("\nStarting Chrome browser...")
+            if debugger_address:
+                print(f"\nConnecting to the browser at {debugger_address}...")
+            else:
+                print("\nStarting Chrome browser...")
 
             options = build_chrome_options(
-                runtime_profile_dir
+                runtime_profile_dir,
+                debugger_address,
             )
 
             driver = webdriver.Chrome(
                 options=options
             )
+
+            if debugger_address:
+                # Work in a tab of our own; the user's tabs stay untouched.
+                driver.switch_to.new_window("tab")
+                opened_tab = True
+                prepare_attached_tab(driver)
 
             driver.get(converted_url)
             detected = wait_for_document_ready(driver)
@@ -3040,8 +3088,20 @@ def download_document(job, formats, output_dir):
 
         finally:
             if driver is not None:
-                driver.quit()
-                print("Browser closed.")
+                if debugger_address:
+                    # quit() leaves a browser we did not start running, so
+                    # close only the tab opened for this document. If opening
+                    # it failed, the current tab is the user's: leave it.
+                    if opened_tab:
+                        try:
+                            driver.close()
+                            print("Tab closed.")
+                        except WebDriverException:
+                            print("Could not close the document's tab.")
+                    driver.quit()
+                else:
+                    driver.quit()
+                    print("Browser closed.")
 
     if "txt" in output_paths:
         saved["txt"] = write_text_file(extracted_pages, output_paths["txt"])
@@ -3108,7 +3168,9 @@ def main(argv=None):
         if len(jobs) > 1:
             print(f"\n=== Document {number}/{len(jobs)}: {job['base_name']} ===")
         try:
-            download_document(job, args.formats, args.output_dir)
+            download_document(
+                job, args.formats, args.output_dir, args.debugger_address
+            )
             successes.append(job)
         except (
             RuntimeError,

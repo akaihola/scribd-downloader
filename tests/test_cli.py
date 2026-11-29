@@ -25,6 +25,7 @@ def test_default_arguments_keep_old_behaviour(sd):
     assert args.urls == []
     assert args.formats == ("pdf",)
     assert args.output_dir == "."
+    assert args.debugger_address is None
 
 
 def test_read_links_from_text_ignores_comments_and_blank_lines(sd):
@@ -70,7 +71,7 @@ def test_main_rejects_invalid_link(sd, capsys):
 def test_main_bulk_downloads_continue_after_a_failure(sd, monkeypatch, tmp_path, capsys):
     calls = []
 
-    def fake_download(job, formats, output_dir):
+    def fake_download(job, formats, output_dir, debugger_address):
         calls.append((job["info"]["doc_id"], formats, output_dir))
         if job["info"]["doc_id"] == "222":
             raise RuntimeError("No printable document pages were detected.\n  Reason: test")
@@ -95,7 +96,7 @@ def test_main_bulk_downloads_continue_after_a_failure(sd, monkeypatch, tmp_path,
 
 
 def test_main_succeeds_with_exit_code_zero(sd, monkeypatch):
-    monkeypatch.setattr(sd, "download_document", lambda job, formats, output_dir: {})
+    monkeypatch.setattr(sd, "download_document", lambda job, formats, output_dir, debugger_address: {})
     assert sd.main([A]) is None
 
 
@@ -104,3 +105,72 @@ def test_main_reports_missing_links_file(sd, capsys):
         sd.main(["--file", "does-not-exist.txt"])
     assert exit_info.value.code == 2
     assert "could not read links file" in capsys.readouterr().err
+
+
+def test_debugger_address_attaches_without_launch_flags(sd):
+    args = sd.build_arg_parser().parse_args(["--debugger-address", "127.0.0.1:9222"])
+    options = sd.build_chrome_options("unused-profile", args.debugger_address)
+    assert options.experimental_options == {"debuggerAddress": "127.0.0.1:9222"}
+    assert options.arguments == []
+
+
+def test_attached_tab_is_closed_but_browser_is_kept(sd, monkeypatch, tmp_path):
+    calls = []
+
+    class FakeSwitchTo:
+        def new_window(self, kind):
+            calls.append(("new_window", kind))
+
+    class FakeDriver:
+        switch_to = FakeSwitchTo()
+
+        def execute_cdp_cmd(self, name, params):
+            calls.append(name)
+
+        def get(self, url):
+            raise RuntimeError("stop after the tab is open")
+
+        def close(self):
+            calls.append("close")
+
+        def quit(self):
+            calls.append("quit")
+
+    monkeypatch.setattr(sd.webdriver, "Chrome", lambda options: FakeDriver())
+    (job,), _ = sd.plan_downloads([A])
+
+    with pytest.raises(RuntimeError, match="stop after"):
+        sd.download_document(job, ("pdf",), str(tmp_path), "127.0.0.1:9222")
+
+    assert calls == [
+        ("new_window", "tab"),
+        "Emulation.setFocusEmulationEnabled",
+        "Emulation.setDeviceMetricsOverride",
+        "close",
+        "quit",
+    ]
+
+
+def test_users_tab_is_not_closed_when_opening_a_tab_fails(sd, monkeypatch, tmp_path):
+    calls = []
+
+    class FakeSwitchTo:
+        def new_window(self, kind):
+            raise RuntimeError("no new tab")
+
+    class FakeDriver:
+        switch_to = FakeSwitchTo()
+
+        def close(self):
+            calls.append("close")
+
+        def quit(self):
+            calls.append("quit")
+
+    monkeypatch.setattr(sd.webdriver, "Chrome", lambda options: FakeDriver())
+    (job,), _ = sd.plan_downloads([A])
+
+    with pytest.raises(RuntimeError, match="no new tab"):
+        sd.download_document(job, ("pdf",), str(tmp_path), "127.0.0.1:9222")
+
+    assert calls == ["quit"]

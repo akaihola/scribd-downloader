@@ -181,6 +181,19 @@ python scribd-downloader.py --file links.txt --format all
 | `-f`, `--file PATH` | Text file with links, one per line. `-` reads from standard input. Can be repeated. |
 | `--format FORMATS` | Comma-separated: `pdf`, `txt`, `docx`, or `all`. Default: `pdf`. |
 | `-o`, `--output-dir DIR` | Folder for the output files (created if missing). Default: current folder. |
+| `--debugger-address HOST:PORT` | Use a Chrome or Chromium that is already running instead of starting one. See [Use a running browser](#use-a-running-browser). |
+
+### Use a running browser
+
+By default the script starts its own headless Chrome with an empty profile. To use a browser you already have open, for example after passing a bot check by hand, start it with a debugging port and point the script at it:
+
+```bash
+chromium --remote-debugging-port=9222 --user-data-dir=/path/to/a/separate/profile
+```
+
+Then add `--debugger-address 127.0.0.1:9222` to the downloader command. Chrome 136 and later ignore the debugging port unless `--user-data-dir` names a profile folder other than the default one.
+
+Each document opens in a new tab, which is closed when the document is saved. Your other tabs and the browser stay open. ChromeDriver is still needed and must match the browser's major version.
 
 Bulk downloads run one document at a time (each Chrome instance can use 1.5-2.5 GB on large documents):
 
