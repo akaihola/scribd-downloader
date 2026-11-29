@@ -2898,14 +2898,14 @@ def plan_downloads(urls):
 
 def build_arg_parser():
     parser = argparse.ArgumentParser(
-        prog="scribd-downloader.py",
+        prog="scribd-downloader",
         description="Download Scribd documents as PDF, TXT or DOCX.",
         epilog=(
             "examples:\n"
-            "  python scribd-downloader.py\n"
-            "  python scribd-downloader.py https://www.scribd.com/document/123/Title\n"
-            "  python scribd-downloader.py URL1 URL2 --format pdf,docx\n"
-            "  python scribd-downloader.py --file links.txt -o downloads\n"
+            "  scribd-downloader\n"
+            "  scribd-downloader https://www.scribd.com/document/123/Title\n"
+            "  scribd-downloader URL1 URL2 --format pdf,docx\n"
+            "  scribd-downloader --file links.txt -o downloads\n"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -3141,7 +3141,7 @@ def main(argv=None):
         except ImportError:
             parser.error(
                 "DOCX export needs python-docx. Install it with: "
-                "pip install -r requirements.txt"
+                "uv sync"
             )
 
     try:

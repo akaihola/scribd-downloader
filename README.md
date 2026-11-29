@@ -64,12 +64,11 @@ To install it, open `chrome://extensions`, turn on **Developer mode**, click **L
 ### Python program
 
 <p align="center">
-  <img src="assets/python-terminal.png" alt="Terminal output of scribd-downloader.py saving a document as PDF and DOCX" width="820">
+  <img src="assets/python-terminal.png" alt="Terminal output of scribd-downloader saving a document as PDF and DOCX" width="820">
 </p>
 
 ```bash
-pip install -r requirements.txt
-python scribd-downloader.py https://www.scribd.com/document/123456789/Document-Title --format pdf,docx
+uv run scribd-downloader https://www.scribd.com/document/123456789/Document-Title --format pdf,docx
 ```
 
 The rest of this page documents the Python program.
@@ -100,7 +99,7 @@ The rest of this page documents the Python program.
 
 ## Requirements
 
-- Python 3.10 or higher
+- [uv](https://docs.astral.sh/uv/), which installs Python 3.10 or higher and the dependencies
 - Google Chrome browser installed
 - Chrome WebDriver (auto-managed by Selenium)
 
@@ -114,10 +113,17 @@ The rest of this page documents the Python program.
    cd scribd-downloader
    ```
 
-2. **Install dependencies**
+2. **Run it**
    ```bash
-   pip install -r requirements.txt
+   uv run scribd-downloader
    ```
+   The first run creates a virtual environment in `.venv` and installs the dependencies from `pyproject.toml`.
+
+To install the `scribd-downloader` command for use from any folder, run this in the clone:
+
+```bash
+uv tool install .
+```
 
 ---
 
@@ -125,7 +131,7 @@ The rest of this page documents the Python program.
 
 1. **Run the script**
    ```bash
-   python scribd-downloader.py
+   uv run scribd-downloader
    ```
 
 2. **Paste the Scribd document URL** when prompted:
@@ -162,17 +168,17 @@ Running without arguments works exactly as before (it asks for a link). You can 
 
 ```bash
 # One document
-python scribd-downloader.py https://www.scribd.com/document/123456789/Document-Title
+uv run scribd-downloader https://www.scribd.com/document/123456789/Document-Title
 
 # Several documents in one run (bulk download)
-python scribd-downloader.py URL1 URL2 URL3
+uv run scribd-downloader URL1 URL2 URL3
 
 # A text file with one link per line ('#' lines are ignored)
-python scribd-downloader.py --file links.txt
+uv run scribd-downloader --file links.txt
 
 # Choose formats and an output folder
-python scribd-downloader.py URL --format pdf,docx -o downloads
-python scribd-downloader.py --file links.txt --format all
+uv run scribd-downloader URL --format pdf,docx -o downloads
+uv run scribd-downloader --file links.txt --format all
 ```
 
 | Option | Description |
@@ -241,7 +247,7 @@ Limitations:
 ## Example Output
 
 ```text
-$ python scribd-downloader.py
+$ uv run scribd-downloader
 Input link Scribd: https://www.scribd.com/document/903361807/WorkdaySimpleIntegrations-EIB-31v2
 
 Link embed: https://www.scribd.com/embeds/903361807/content
@@ -315,7 +321,7 @@ The batch size was `8` in both tests. Long documents still take time because Chr
 ### "ChromeDriver not found" error
 The script uses Selenium Manager to auto-download ChromeDriver. If you face issues:
 ```bash
-pip install --upgrade selenium
+uv lock --upgrade-package selenium
 ```
 
 ### "Invalid Scribd URL"
@@ -357,7 +363,7 @@ You can tune the export with environment variables:
 $env:SCRIBD_CDP_TIMEOUT="900"
 $env:SCRIBD_PAGE_LOAD_TIMEOUT="180"
 $env:SCRIBD_EXPORT_BATCH_SIZE="4"
-python scribd-downloader.py
+uv run scribd-downloader
 ```
 
 Useful variables:
@@ -380,16 +386,14 @@ The project has two kinds of tests:
 ### Run the tests
 
 ```bash
-pip install -r requirements-dev.txt
-
 # Unit tests
-python -m pytest
+uv run pytest
 
 # Live end-to-end test (Chrome + internet)
-SCRIBD_E2E=1 python -m pytest -m e2e -v
+SCRIBD_E2E=1 uv run pytest -m e2e -v
 ```
 
-On Windows PowerShell, use `$env:SCRIBD_E2E="1"; python -m pytest -m e2e -v`. To test other documents, set `SCRIBD_E2E_URLS` to space-separated links.
+On Windows PowerShell, use `$env:SCRIBD_E2E="1"; uv run pytest -m e2e -v`. To test other documents, set `SCRIBD_E2E_URLS` to space-separated links.
 
 ### What is covered
 

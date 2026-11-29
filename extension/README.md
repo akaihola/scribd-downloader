@@ -1,6 +1,6 @@
 # Scribd Downloader - Chrome extension
 
-The same downloader as [`scribd-downloader.py`](../scribd-downloader.py), as a Chrome extension. No Python, no terminal: open a Scribd document and click **Download**.
+The same downloader as [`scribd_downloader.py`](../scribd_downloader.py), as a Chrome extension. No Python, no terminal: open a Scribd document and click **Download**.
 
 It is not affiliated with Scribd.
 

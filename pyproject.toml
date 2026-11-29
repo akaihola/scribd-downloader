@@ -1,0 +1,25 @@
+[project]
+name = "scribd-downloader"
+version = "0.1.0"
+description = "Download Scribd documents as PDF, TXT or DOCX."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "selenium>=4.32.0",
+    "pypdf>=6.0",
+    "python-docx>=1.1",
+    "Pillow>=10",
+]
+
+[project.scripts]
+scribd-downloader = "scribd_downloader:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = ["scribd_downloader"]
