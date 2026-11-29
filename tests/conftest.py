@@ -6,11 +6,11 @@ import zlib
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "scribd-downloader.py"
+SCRIPT = ROOT / "scribd_downloader.py"
 
 
 def load_module():
-    # The script name contains a hyphen, so import it by path.
+    # Import by path so the tests also run without installing the project.
     spec = importlib.util.spec_from_file_location("scribd_downloader", SCRIPT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

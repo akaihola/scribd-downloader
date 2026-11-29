@@ -1,4 +1,4 @@
-"""Renders captured terminal output of scribd-downloader.py as a PNG for the README.
+"""Renders captured terminal output of scribd_downloader.py as a PNG for the README.
 
 Usage: python extension/tools/render_terminal.py OUTPUT.txt assets/python-terminal.png "command line"
 """
